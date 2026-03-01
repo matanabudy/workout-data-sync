@@ -1,0 +1,228 @@
+{% extends "base.html" %}
+{% block title %}Map exercises — Workout Data Sync{% endblock %}
+{% block content %}
+<p class="back-link"><a href="/">← Back</a></p>
+
+<div class="step-indicator">
+  <div class="step-item done">
+    <span class="step-num">✓</span>Upload
+  </div>
+  <span class="step-sep">›</span>
+  <div class="step-item active">
+    <span class="step-num">2</span>Map
+  </div>
+  <span class="step-sep">›</span>
+  <div class="step-item">
+    <span class="step-num">3</span>Preview
+  </div>
+  <span class="step-sep">›</span>
+  <div class="step-item">
+    <span class="step-num">4</span>Done
+  </div>
+</div>
+
+<h1 class="page-title">Map exercises</h1>
+
+<form action="/resolve" method="post" class="form resolve-form" id="resolve-form">
+
+  {% if pre_mapped or missing_titles %}
+  <p class="resolve-intro">Review your exercise mappings. Exercises without a match will be skipped — search to assign one.</p>
+  <div class="mapping-table-wrap">
+    <table class="mapping-table">
+      <thead>
+        <tr>
+          <th>Your exercise</th>
+          <th></th>
+          <th>Hevy exercise</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for source, target in pre_mapped %}
+        {% set i = loop.index0 %}
+        <tr class="mapping-row" data-original="{{ target }}">
+          <td class="mapping-source">{{ source }}</td>
+          <td class="mapping-arrow">→</td>
+          <td class="mapping-target">
+            <input
+              type="text"
+              name="pre_{{ i }}"
+              value="{{ target }}"
+              class="ac-input pre-mapped-input"
+              data-original="{{ target }}"
+              autocomplete="off"
+              spellcheck="false"
+              placeholder="Search exercises…"
+              required
+            >
+          </td>
+        </tr>
+        {% endfor %}
+        {% for title in missing_titles %}
+        {% set i = loop.index0 %}
+        <tr class="mapping-row unmapped-row">
+          <td class="mapping-source">
+            <span class="unmapped-badge" title="No match found">!</span>{{ title }}
+          </td>
+          <td class="mapping-arrow">→</td>
+          <td class="mapping-target">
+            <input
+              type="text"
+              class="ac-input unmapped-input"
+              placeholder="Search to map, or leave blank to skip"
+              autocomplete="off"
+              spellcheck="false"
+              data-idx="{{ i }}"
+            >
+            <input type="hidden" name="res_{{ i }}" value="__skip__">
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="resolve-intro">All exercises are ready — click Continue.</p>
+  {% endif %}
+
+  <button type="submit" class="btn btn-primary resolve-submit">Continue →</button>
+</form>
+
+<script>
+(function () {
+  const HEVY_TITLES = {{ hevy_titles | tojson }};
+  const HEVY_LOWER = HEVY_TITLES.map(t => t.toLowerCase());
+
+  // ── Autocomplete helpers ─────────────────────────────────────────────────
+  function escHtml(s) {
+    return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  }
+
+  function highlight(text, query) {
+    if (!query.trim()) return escHtml(text);
+    const idx = text.toLowerCase().indexOf(query.toLowerCase());
+    if (idx === -1) return escHtml(text);
+    return (
+      escHtml(text.slice(0, idx)) +
+      '<mark>' + escHtml(text.slice(idx, idx + query.length)) + '</mark>' +
+      escHtml(text.slice(idx + query.length))
+    );
+  }
+
+  function getMatches(query, max) {
+    max = max || 10;
+    if (!query.trim()) return HEVY_TITLES.slice(0, max);
+    const q = query.toLowerCase();
+    const sw = [], co = [];
+    for (let i = 0; i < HEVY_LOWER.length && (sw.length + co.length) < max; i++) {
+      if (HEVY_LOWER[i].startsWith(q)) sw.push(HEVY_TITLES[i]);
+      else if (HEVY_LOWER[i].includes(q)) co.push(HEVY_TITLES[i]);
+    }
+    return [...sw, ...co];
+  }
+
+  // ── Single shared dropdown ───────────────────────────────────────────────
+  const acDrop = document.createElement('ul');
+  acDrop.className = 'ac-dropdown';
+  acDrop.hidden = true;
+  document.body.appendChild(acDrop);
+
+  let acInput = null;
+  let acItems = [];
+  let acIdx = -1;
+
+  function acPos() {
+    const r = acInput.getBoundingClientRect();
+    acDrop.style.top   = (r.bottom + 4) + 'px';
+    acDrop.style.left  = r.left + 'px';
+    acDrop.style.width = r.width + 'px';
+  }
+
+  window.addEventListener('scroll', () => { if (!acDrop.hidden) acPos(); }, { passive: true });
+  window.addEventListener('resize', () => { if (!acDrop.hidden) acPos(); }, { passive: true });
+
+  function acRender(input, matches, query) {
+    acDrop.innerHTML = '';
+    acInput = input;
+    acItems = matches;
+    acIdx = -1;
+    matches.forEach(title => {
+      const li = document.createElement('li');
+      li.className = 'ac-item';
+      li.innerHTML = highlight(title, query);
+      li.addEventListener('mousedown', e => { e.preventDefault(); acSelect(title); });
+      acDrop.appendChild(li);
+    });
+    if (matches.length) { acPos(); acDrop.hidden = false; }
+    else { acDrop.hidden = true; }
+  }
+
+  function acSelect(title) {
+    if (acInput) {
+      acInput.value = title;
+      acInput.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+    acDrop.hidden = true;
+    acIdx = -1;
+  }
+
+  function acSetIdx(idx) {
+    const lis = acDrop.querySelectorAll('.ac-item');
+    lis.forEach(li => li.removeAttribute('aria-selected'));
+    acIdx = Math.max(-1, Math.min(idx, lis.length - 1));
+    if (acIdx >= 0) { lis[acIdx].setAttribute('aria-selected', 'true'); lis[acIdx].scrollIntoView({ block: 'nearest' }); }
+  }
+
+  function initAutocomplete(input) {
+    input.addEventListener('input',  () => acRender(input, getMatches(input.value), input.value));
+    input.addEventListener('focus',  () => acRender(input, getMatches(input.value), input.value));
+    input.addEventListener('blur',   () => setTimeout(() => { acDrop.hidden = true; }, 150));
+    input.addEventListener('keydown', e => {
+      if (acDrop.hidden || acInput !== input) return;
+      if      (e.key === 'ArrowDown')  { e.preventDefault(); acSetIdx(acIdx + 1); }
+      else if (e.key === 'ArrowUp')    { e.preventDefault(); acSetIdx(acIdx - 1); }
+      else if (e.key === 'Enter') {
+        if (acIdx >= 0 && acItems[acIdx]) { e.preventDefault(); acSelect(acItems[acIdx]); }
+      }
+      else if (e.key === 'Escape') { acDrop.hidden = true; }
+    });
+  }
+
+  // ── Pre-mapped rows ──────────────────────────────────────────────────────
+  document.querySelectorAll('.pre-mapped-input').forEach(input => {
+    initAutocomplete(input);
+    function check() {
+      input.closest('tr').classList.toggle('pre-mapped-modified', input.value.trim() !== input.dataset.original);
+    }
+    input.addEventListener('input', check);
+    check();
+  });
+
+  // ── Unmapped rows ────────────────────────────────────────────────────────
+  document.querySelectorAll('.unmapped-input').forEach(input => {
+    initAutocomplete(input);
+    const idx = input.dataset.idx;
+    const hidden = document.querySelector(`input[name="res_${idx}"]`);
+
+    // Restore from sessionStorage
+    const saved = sessionStorage.getItem('unmap_' + idx);
+    if (saved) { input.value = saved; hidden.value = saved; }
+
+    input.addEventListener('input', () => {
+      const val = input.value.trim();
+      hidden.value = val || '__skip__';
+      sessionStorage.setItem('unmap_' + idx, input.value);
+    });
+  });
+
+  // ── Submit ───────────────────────────────────────────────────────────────
+  document.getElementById('resolve-form').addEventListener('submit', () => {
+    // Ensure hidden inputs are in sync (handles edge cases)
+    document.querySelectorAll('.unmapped-input').forEach(input => {
+      const hidden = document.querySelector(`input[name="res_${input.dataset.idx}"]`);
+      hidden.value = input.value.trim() || '__skip__';
+      sessionStorage.removeItem('unmap_' + input.dataset.idx);
+    });
+  });
+})();
+</script>
+{% endblock %}

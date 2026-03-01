@@ -1,0 +1,157 @@
+{% extends "base.html" %}
+{% block title %}Import — Workout Data Sync{% endblock %}
+{% block content %}
+
+<div class="step-indicator">
+  <div class="step-item active"><span class="step-num">1</span>Upload</div>
+  <span class="step-sep">›</span>
+  <div class="step-item"><span class="step-num">2</span>Map</div>
+  <span class="step-sep">›</span>
+  <div class="step-item"><span class="step-num">3</span>Preview</div>
+  <span class="step-sep">›</span>
+  <div class="step-item"><span class="step-num">4</span>Done</div>
+</div>
+
+{% if request and request.query_params.get("error") %}
+<div class="alert alert-error">
+  <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+    stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="12" cy="12" r="10" />
+    <line x1="12" x2="12" y1="8" y2="12" />
+    <line x1="12" x2="12.01" y1="16" y2="16" />
+  </svg>
+  {% if request.query_params.get("error") == "missing_api_key" %}Please enter your Hevy API key.{% elif
+  request.query_params.get("error") == "invalid_csv" %}Please upload a valid CSV.{% elif
+  request.query_params.get("error") == "hevy_api" %}Failed to connect to Hevy API. Check your API key and try again.{% elif
+  request.query_params.get("error") == "rate_limited" %}Too many requests. Please wait a moment and try again.{% else
+  %}Something went wrong.{% endif %}
+</div>
+{% endif %}
+
+<div class="hero">
+  <h1 class="page-title">Import workouts</h1>
+  <p class="hero-subtitle">Transfer your MacroFactor history to Hevy in a few steps.</p>
+</div>
+
+<div class="index-columns">
+  <div class="index-col index-col-form">
+    <form action="/import" method="post" enctype="multipart/form-data" class="panel form" id="importForm">
+      <div class="field">
+        <label>CSV export</label>
+        <div class="file-drop-zone" id="drop-zone">
+          <input type="file" id="csv_file" name="csv_file" accept=".csv" required>
+          <div class="drop-zone-inner" id="drop-zone-inner">
+            <svg class="drop-zone-icon" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"
+              fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+              <polyline points="17 8 12 3 7 8"/>
+              <line x1="12" x2="12" y1="3" y2="15"/>
+            </svg>
+            <div class="drop-zone-text" id="drop-zone-text">Drop your CSV here or <strong>browse</strong></div>
+            <div class="drop-zone-hint">MacroFactor export (.csv)</div>
+          </div>
+        </div>
+      </div>
+      <div class="field">
+        <label for="api_key">Hevy API key *</label>
+        <input type="password" id="api_key" name="api_key" value="{{ default_hevy_key }}" placeholder="Your API key"
+          autocomplete="off" required>
+      </div>
+      <div class="field">
+        <label for="visibility">Visibility</label>
+        <select id="visibility" name="visibility">
+          <option value="followers">Followers</option>
+          <option value="private">Private</option>
+        </select>
+      </div>
+      <div class="field checkbox">
+        <input type="checkbox" id="convert_rir_to_rpe" name="convert_rir_to_rpe" value="true">
+        <label for="convert_rir_to_rpe">Convert RIR to RPE</label>
+      </div>
+      <div class="field">
+        <label for="weight_unit">Weight unit</label>
+        <select id="weight_unit" name="weight_unit">
+          <option value="kg">kg</option>
+          <option value="lbs">lbs</option>
+        </select>
+      </div>
+      <button type="submit" class="btn btn-primary" id="submit-btn">Continue</button>
+    </form>
+    <p class="privacy-note">
+      Your workout data is processed in memory and not persisted to disk.
+      Your Hevy API key is used only to complete the import and is not retained after your session ends.
+      <br>
+      <a href="https://github.com/matanabudy/workout-data-sync" target="_blank" rel="noopener">Open source</a> — feel free to run it locally.
+    </p>
+  </div>
+</div>
+
+<script>
+  document.addEventListener('DOMContentLoaded', () => {
+    // ── Drag-and-drop ──────────────────────────────────
+    const dropZone = document.getElementById('drop-zone');
+    const csvInput = document.getElementById('csv_file');
+    const dropZoneText = document.getElementById('drop-zone-text');
+
+    function showFile(name) {
+      dropZone.classList.add('has-file');
+      dropZoneText.innerHTML = '&#10003; ' + name;
+    }
+
+    dropZone.addEventListener('dragover', e => {
+      e.preventDefault();
+      dropZone.classList.add('dragging');
+    });
+
+    dropZone.addEventListener('dragleave', e => {
+      if (!dropZone.contains(e.relatedTarget)) dropZone.classList.remove('dragging');
+    });
+
+    dropZone.addEventListener('drop', e => {
+      e.preventDefault();
+      dropZone.classList.remove('dragging');
+      const file = e.dataTransfer.files[0];
+      if (file) {
+        const dt = new DataTransfer();
+        dt.items.add(file);
+        csvInput.files = dt.files;
+        showFile(file.name);
+      }
+    });
+
+    csvInput.addEventListener('change', () => {
+      if (csvInput.files[0]) showFile(csvInput.files[0].name);
+    });
+
+    // ── Loading state on submit ────────────────────────
+    document.getElementById('importForm').addEventListener('submit', () => {
+      const btn = document.getElementById('submit-btn');
+      btn.textContent = 'Processing\u2026';
+      btn.disabled = true;
+    });
+
+    // ── localStorage persistence ───────────────────────
+    const fields = ['visibility', 'convert_rir_to_rpe', 'weight_unit'];
+
+    fields.forEach(f => {
+      const el = document.getElementById(f);
+      if (!el) return;
+
+      const saved = localStorage.getItem('workout_data_sync_' + f);
+      if (saved !== null) {
+        if (el.type === 'checkbox') {
+          el.checked = saved === 'true';
+        } else {
+          if (f === 'api_key' && el.value && !saved) return;
+          el.value = saved;
+        }
+      }
+
+      el.addEventListener('change', (e) => {
+        const val = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
+        localStorage.setItem('workout_data_sync_' + f, val);
+      });
+    });
+  });
+</script>
+{% endblock %}

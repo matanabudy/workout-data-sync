@@ -1,0 +1,16 @@
+.venv
+.uv-cache
+.git
+__pycache__
+*.pyc
+*.pyo
+.pytest_cache
+.coverage
+htmlcov
+.env
+.env.*
+*.md
+!README.md
+examples
+tests
+config/*.csv

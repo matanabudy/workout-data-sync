@@ -1,0 +1,24 @@
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.DS_Store
+.venv/
+.uv-cache/
+.uv-python/
+strong_from_macrofactor.csv
+workout_data.csv
+.env
+.env.local
+.env*.local
+examples/hevy_exercise_templates_full.csv
+examples/hevy_exercise_titles_from_api.csv
+examples/hevy_workouts_payload_dry_run.json
+# Vercel build output (static → public/static)
+public/
+.vercel/
+# Local / runtime
+.cursor/
+config/resolutions/
+CLAUDE.md
+_screenshot.py
