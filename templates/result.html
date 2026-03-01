@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Done — Workout Data Sync{% endblock %}
+{% block content %}
+<p class="back-link"><a href="/">← Back</a></p>
+<div class="result-card">
+  <div class="result-icon">
+    <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none"
+      stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
+      <path d="m9 11 3 3L22 4" />
+    </svg>
+  </div>
+  <p class="result-number">{{ created }}</p>
+  <p class="result-label">Workout{{ "s" if created != 1 else "" }} Synced to Hevy</p>
+  <div class="result-actions">
+    <a href="https://hevy.com" target="_blank" rel="noopener" class="primary">Open Hevy →</a>
+    <a href="/">Import more</a>
+  </div>
+</div>
+{% endblock %}
