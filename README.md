@@ -14,9 +14,19 @@ Import your [MacroFactor](https://macrofactorapp.com) workout history into [Hevy
 
 ---
 
+## Exporting from MacroFactor
+
+Open the MacroFactor app, tap **More** in the bottom nav, then go to **Data Export → Granular Export**. Scroll down to **Workout Log**, choose your time span, and tap **Export Workout Log**.
+
+## Getting your Hevy API key
+
+Open the Hevy app, go to **Settings → Developer**, and tap **Generate an API key**. Note: this requires a Hevy Pro subscription.
+
+---
+
 ## How it works
 
-1. Export your workout history from MacroFactor (Settings → Export Data → CSV)
+1. Export your workout history from MacroFactor (More → Data Export → Granular Export → Workout Log)
 2. Upload the CSV and enter your Hevy API key
 3. Map any exercises that don't have a direct Hevy equivalent
 4. Preview and import — workouts appear in Hevy immediately
