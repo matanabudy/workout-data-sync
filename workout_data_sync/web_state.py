@@ -27,6 +27,8 @@ class SessionData:
     missing_titles: list[str] = field(default_factory=list)
     resolve_candidates: dict[str, list[str]] = field(default_factory=dict)
     skipped_exercises: list[dict[str, str]] = field(default_factory=list)
+    created_count: int = 0
+    applying: bool = False
     timestamp: float = field(default_factory=time.time)
 
     @property
@@ -59,12 +61,22 @@ class SessionStore:
         return uuid.uuid4().hex
 
     def get(self, session_id: str | None) -> SessionData | None:
-        return self.sessions.get(session_id) if session_id else None
+        if not session_id:
+            return None
+        session = self.sessions.get(session_id)
+        if not session:
+            return None
+        if time.time() - session.timestamp > self.session_ttl:
+            self.sessions.pop(session_id, None)
+            return None
+        session.touch()
+        return session
 
     def get_for_request(self, request: Request) -> SessionData | None:
         return self.get(request.cookies.get("session_id"))
 
     def save(self, session_id: str, session: SessionData) -> None:
+        self.evict_stale()
         session.touch()
         self.sessions[session_id] = session
 
@@ -82,6 +94,13 @@ class SessionStore:
         )
         now = time.time()
         cutoff = now - self.rate_limit_window
+        stale_ips = [
+            stored_ip
+            for stored_ip, stamps in self.rate_limiter.items()
+            if not any(stamp > cutoff for stamp in stamps)
+        ]
+        for stale_ip in stale_ips:
+            self.rate_limiter.pop(stale_ip, None)
         timestamps = [stamp for stamp in self.rate_limiter.get(ip, []) if stamp > cutoff]
         if len(timestamps) >= self.rate_limit_max:
             self.rate_limiter[ip] = timestamps

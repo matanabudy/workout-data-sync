@@ -17,12 +17,22 @@ from urllib.request import Request, urlopen
 
 from dotenv import load_dotenv
 
-from workout_data_sync.csv_utils import load_macrofactor_rows, parse_float, parse_int
+from workout_data_sync.csv_utils import (
+    load_macrofactor_export,
+    parse_float,
+    parse_int,
+)
 from workout_data_sync.exercise_maps import load_exercise_map
 from workout_data_sync.hevy_matching import closest_hevy_titles
 from workout_data_sync.web_settings import DEFAULT_HEVY_BASE_URL
 
 logger = logging.getLogger(__name__)
+
+
+class WorkoutImportError(RuntimeError):
+    def __init__(self, message: str, created: int) -> None:
+        super().__init__(message)
+        self.created = created
 
 
 SET_TYPE_MAP = {
@@ -256,9 +266,11 @@ def post_workouts(api_key: str, base_url: str, payloads: list[dict[str, Any]]) -
                 created += 1
         except HTTPError as exc:
             detail = exc.read().decode("utf-8", errors="replace")
-            raise RuntimeError(f"Failed to create workout (HTTP {exc.code}): {detail}") from exc
+            raise WorkoutImportError(
+                f"Failed to create workout (HTTP {exc.code}): {detail}", created
+            ) from exc
         except URLError as exc:
-            raise RuntimeError(f"Failed to create workout: {exc}") from exc
+            raise WorkoutImportError(f"Failed to create workout: {exc}", created) from exc
     return created
 
 
@@ -327,7 +339,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--weight-unit",
         choices=["kg", "lbs"],
         default="kg",
-        help="Unit of the Weight column in the MacroFactor export (default: kg).",
+        help="Fallback unit when the MacroFactor Weight column has no unit (default: kg).",
     )
     parser.add_argument(
         "--visibility",
@@ -352,14 +364,14 @@ def main() -> None:
     if not args.api_key:
         raise SystemExit("Error: Missing API key. Provide --api-key or set HEVY_API_KEY.")
 
+    rows, weight_unit = load_macrofactor_export(args.input, args.weight_unit)
     options = ImportOptions(
         default_start_time=args.default_start_time,
         is_private=args.visibility == "private",
         convert_rir_to_rpe=args.convert_rir_to_rpe,
-        weight_unit=args.weight_unit,
+        weight_unit=weight_unit,
     )
 
-    rows = load_macrofactor_rows(args.input)
     exercise_map = load_exercise_map(args.exercise_map) if args.exercise_map else {}
     template_ids = fetch_hevy_exercise_templates(args.api_key, args.base_url)
 

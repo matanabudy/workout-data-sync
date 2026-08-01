@@ -1,13 +1,17 @@
 import tempfile
+from contextlib import nullcontext
 from pathlib import Path
+from urllib.error import URLError
 
 import pytest
 
+from workout_data_sync.csv_utils import load_macrofactor_export, load_macrofactor_rows
 from workout_data_sync.mf_to_hevy_api import (
     ImportOptions,
+    WorkoutImportError,
     build_workout_payloads,
     closest_hevy_titles,
-    load_macrofactor_rows,
+    post_workouts,
 )
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -67,6 +71,78 @@ def test_load_missing_required_columns_raises():
         path.write_text("Date,Workout\n2026-01-01,W1\n", encoding="utf-8")
         with pytest.raises(ValueError, match="missing required columns"):
             load_macrofactor_rows(path)
+
+
+def test_load_imperial_export_detects_unit_and_normalizes_weight_column(tmp_path):
+    path = tmp_path / "imperial.csv"
+    path.write_text(
+        "Date,Workout,Exercise,Set Type,Weight (lbs),Reps\n"
+        "2026-07-20,Push,Squat,Standard Set,225,5\n",
+        encoding="utf-8",
+    )
+
+    rows, weight_unit = load_macrofactor_export(path)
+
+    assert weight_unit == "lbs"
+    assert rows[0]["Weight (kg)"] == "225"
+
+    options = ImportOptions(
+        default_start_time="12:00:00",
+        is_private=False,
+        convert_rir_to_rpe=False,
+        weight_unit=weight_unit,
+    )
+    payloads, _ = build_workout_payloads(rows, options, {}, {"Squat": "T1"})
+    weight_kg = payloads[0]["workout"]["exercises"][0]["sets"][0]["weight_kg"]
+    assert weight_kg == pytest.approx(102.05828325)
+
+
+def test_load_export_accepts_missing_optional_columns(tmp_path):
+    path = tmp_path / "minimal.csv"
+    path.write_text(
+        "Date,Workout,Exercise\n2026-07-20,Conditioning,Plank\n",
+        encoding="utf-8",
+    )
+
+    rows, weight_unit = load_macrofactor_export(path)
+
+    assert weight_unit == "kg"
+    assert rows == [{"Date": "2026-07-20", "Workout": "Conditioning", "Exercise": "Plank"}]
+
+
+def test_load_export_normalizes_header_case_and_whitespace(tmp_path):
+    path = tmp_path / "headers.csv"
+    path.write_text(
+        " date , WORKOUT , exercise , weight (LB) \n2026-07-20,Push,Squat,225\n",
+        encoding="utf-8",
+    )
+
+    rows, weight_unit = load_macrofactor_export(path)
+
+    assert weight_unit == "lbs"
+    assert rows[0]["Date"] == "2026-07-20"
+    assert rows[0]["Workout"] == "Push"
+    assert rows[0]["Exercise"] == "Squat"
+
+
+def test_post_workouts_reports_confirmed_progress(monkeypatch):
+    calls = 0
+
+    def fake_urlopen(_request, timeout):
+        nonlocal calls
+        assert timeout == 30
+        calls += 1
+        if calls == 2:
+            raise URLError("connection lost")
+        return nullcontext()
+
+    monkeypatch.setattr("workout_data_sync.mf_to_hevy_api.urlopen", fake_urlopen)
+
+    with pytest.raises(WorkoutImportError, match="connection lost") as error:
+        post_workouts("key", "https://api.hevyapp.com", [{}, {}, {}])
+
+    assert error.value.created == 1
+    assert calls == 2
 
 
 # ---------------------------------------------------------------------------

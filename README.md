@@ -12,8 +12,6 @@ Import your [MacroFactor](https://macrofactorapp.com) workout history into [Hevy
 
 ---
 
----
-
 ## Exporting from MacroFactor
 
 Open the MacroFactor app, tap **More** in the bottom nav, then go to **Data Export → Granular Export**. Scroll down to **Workout Log**, choose your time span, and tap **Export Workout Log**.
@@ -37,8 +35,10 @@ Open the Hevy app, go to **Settings → Developer**, and tap **Generate an API k
 
 ```bash
 uv sync --dev
-HEVY_API_KEY=your_key uv run uvicorn workout_data_sync.web_app:app --reload --port 8000
+uv run uvicorn workout_data_sync.web_app:app --reload --port 8000
 ```
+
+Open `http://localhost:8000` and enter the Hevy API key in the form. The web app deliberately ignores `HEVY_API_KEY`; that environment variable is supported only by the CLI.
 
 ---
 
@@ -77,7 +77,7 @@ uv run workout-data-sync-hevy --input your_export.csv --apply
 | `--apply` | dry-run | Post to Hevy API |
 | `--visibility` | `followers` | `followers` or `private` |
 | `--convert-rir-to-rpe` | off | Map RIR → RPE (`10 - rir`) |
-| `--weight-unit` | `kg` | `kg` or `lbs` |
+| `--weight-unit` | `kg` | Fallback for a unitless weight column; `kg`/`lb` headers are detected automatically |
 | `--default-start-time` | `12:00:00` | Fallback when no time in export |
 | `--no-interactive` | off | Fail on unmapped exercises instead of prompting |
 
@@ -88,7 +88,7 @@ uv run workout-data-sync-hevy --input your_export.csv --apply
 ## Tests
 
 ```bash
-uv run ruff format .
+uv run ruff format --check .
 uv run ruff check .
 uv run ty check
 uv run pytest

@@ -818,8 +818,12 @@ select {
 }
 
 .preview-skipped {
-  margin-bottom: 2rem;
+  margin-bottom: 1.5rem;
   font-size: 0.875rem;
+}
+
+.preview-alert {
+  margin-bottom: 1.5rem;
 }
 
 .preview-skipped ul {
@@ -970,50 +974,6 @@ select {
   border-color: var(--accent);
   box-shadow: 0 0 0 3px var(--accent-dim);
   background: var(--surface);
-}
-
-.ac-dropdown {
-  position: fixed;
-  z-index: 999;
-  list-style: none;
-  margin: 0;
-  padding: 0.3rem;
-  background: var(--surface);
-  border: 1px solid var(--border-bright);
-  border-radius: var(--radius);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.1), 0 2px 6px rgba(0, 0, 0, 0.06);
-  max-height: 15rem;
-  overflow-y: auto;
-  animation: acFadeIn 0.1s ease-out;
-}
-
-@keyframes acFadeIn {
-  from { opacity: 0; transform: translateY(-4px); }
-  to   { opacity: 1; transform: translateY(0); }
-}
-
-.ac-item {
-  padding: 0.45rem 0.75rem;
-  border-radius: var(--radius-sm);
-  font-size: 0.875rem;
-  cursor: pointer;
-  color: var(--text);
-  transition: background 0.1s, color 0.1s;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.ac-item:hover,
-.ac-item[aria-selected="true"] {
-  background: var(--accent-dim);
-  color: var(--accent-dark);
-}
-
-.ac-item mark {
-  background: none;
-  color: var(--accent);
-  font-weight: 700;
 }
 
 /* Pre-mapped table */

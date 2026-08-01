@@ -11,7 +11,7 @@ TEMPLATES_DIR = ROOT / "templates"
 DEFAULT_EXERCISE_MAP_PATH = ROOT / "config" / "exercise_map.csv"
 DEFAULT_START_TIME = "12:00:00"
 DEFAULT_PAGE_SIZE = 10
-MAX_UPLOAD_BYTES = 10 * 1024 * 1024
+MAX_UPLOAD_BYTES = 4 * 1024 * 1024
 DEFAULT_HEVY_BASE_URL = "https://api.hevyapp.com"
 
 
@@ -23,10 +23,6 @@ def _load_env() -> None:
 def env_value(name: str, default: str = "") -> str:
     _load_env()
     return os.environ.get(name, default)
-
-
-def default_hevy_api_key() -> str:
-    return env_value("HEVY_API_KEY")
 
 
 def hevy_base_url() -> str:

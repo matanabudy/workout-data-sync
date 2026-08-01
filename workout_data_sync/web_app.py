@@ -33,6 +33,7 @@ _import_state = store.sessions
 def _preview_summaries(payloads, template_ids):
     return [summary.__dict__.copy() for summary in build_preview_summaries(payloads, template_ids)]
 
+
 __all__ = [
     "_import_state",
     "_preview_summaries",

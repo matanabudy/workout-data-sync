@@ -130,8 +130,7 @@ def closest_hevy_titles(
     normalized_unknown = _normalize_for_match(unknown_title)
     unknown_words = _word_set_for_unknown(unknown_title)
     scored = [
-        (title, _match_score(normalized_unknown, unknown_words, title))
-        for title in template_titles
+        (title, _match_score(normalized_unknown, unknown_words, title)) for title in template_titles
     ]
     scored.sort(key=lambda item: -item[1])
     return [title for title, score in scored if score >= _MIN_MATCH_SCORE][:n]

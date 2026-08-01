@@ -13,4 +13,6 @@ htmlcov
 !README.md
 examples
 tests
-config/*.csv
+node_modules
+package.json
+package-lock.json
