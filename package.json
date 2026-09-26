@@ -1,0 +1,13 @@
+{
+  "name": "workout-sync-tools",
+  "private": true,
+  "engines": {
+    "node": "24.x"
+  },
+  "scripts": {
+    "vercel": "vercel"
+  },
+  "devDependencies": {
+    "vercel": "59.23.2"
+  }
+}
