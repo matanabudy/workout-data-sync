@@ -8,6 +8,9 @@
     "vercel": "vercel"
   },
   "devDependencies": {
-    "vercel": "59.23.2"
+    "vercel": "69.2.0"
+  },
+  "overrides": {
+    "tar": "8.1.9"
   }
 }
