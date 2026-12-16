@@ -40,6 +40,10 @@ uv run uvicorn workout_data_sync.web_app:app --reload --port 8000
 
 Open `http://localhost:8000` and enter the Hevy API key in the form. The web app deliberately ignores `HEVY_API_KEY`; that environment variable is supported only by the CLI.
 
+The Vercel CLI is pinned as a project development dependency. Install it with
+`npm ci`, then invoke it with `npm run vercel -- <command>`, for example
+`npm run vercel -- dev`. A global Vercel installation is not required.
+
 ---
 
 ## Exercise mapping

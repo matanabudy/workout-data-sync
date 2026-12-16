@@ -7,8 +7,6 @@ __pycache__/
 .uv-cache/
 .uv-python/
 node_modules/
-package.json
-package-lock.json
 strong_from_macrofactor.csv
 workout_data.csv
 .env
